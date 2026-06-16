@@ -16,39 +16,11 @@
 
 #pragma once
 
-#include "nvtx3.hpp"
+// NOTE: The bundled cudf "nvtx3.hpp" defines its own `namespace nvtx3`, which
+// collides with the `nvtx3` namespace shipped by modern CUDA toolkits
+// (CUDA 12.x, pulled in transitively via Thrust/CUB), producing
+// "nvtx3::domain is ambiguous" errors. NVTX ranges are profiling-only
+// annotations and are not required for correctness, so we drop the bundled
+// header entirely and turn the profiling macro into a no-op.
 
-namespace cudf {
-/**
- * @brief Tag type for libcudf's NVTX domain.
- *
- */
-struct libcudf_domain {
-  static constexpr char const* name{"libcudf"};  ///< Name of the libcudf domain
-};
-
-/**
- * @brief Alias for an NVTX range in the libcudf domain.
- *
- */
-using thread_range = ::nvtx3::domain_thread_range<libcudf_domain>;
-
-}  // namespace cudf
-
-/**
- * @brief Convenience macro for generating an NVTX range in the `libcudf` domain
- * from the lifetime of a function.
- *
- * Uses the name of the immediately enclosing function returned by `__func__` to
- * name the range.
- *
- * Example:
- * ```
- * void some_function(){
- *    CUDF_FUNC_RANGE();
- *    ...
- * }
- * ```
- *
- */
-#define CUDF_FUNC_RANGE() NVTX3_FUNC_RANGE_IN(cudf::libcudf_domain)
+#define CUDF_FUNC_RANGE() do {} while (0)

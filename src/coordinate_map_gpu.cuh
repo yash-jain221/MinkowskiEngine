@@ -54,7 +54,7 @@ public:
   using index_type          = typename base_type::index_type;
   using stride_type         = typename base_type::stride_type;
 
-  using map_allocator_type  = TemplatedAllocator<thrust::pair<coordinate<coordinate_type>, index_type>>;
+  using map_allocator_type  = TemplatedAllocator<me_pair<coordinate<coordinate_type>, index_type>>;
   using byte_allocator_type = TemplatedAllocator<char>;
 
   // Map types
@@ -240,7 +240,7 @@ public:
   using stride_type = typename base_type::stride_type;
   using byte_allocator_type = TemplatedAllocator<char>;
   using map_allocator_type = TemplatedAllocator<
-      thrust::pair<coordinate<coordinate_int_type>, index_type>>;
+      me_pair<coordinate<coordinate_int_type>, index_type>>;
   using kernel_map_type = gpu_kernel_map<index_type, byte_allocator_type>;
 
   // Map types

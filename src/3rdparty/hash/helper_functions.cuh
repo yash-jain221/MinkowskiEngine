@@ -139,7 +139,11 @@ __global__ void init_hashtbl(value_type* __restrict__ const hashtbl_values,
 {
   const size_type idx = blockIdx.x * blockDim.x + threadIdx.x;
   if (idx < n) {
-    store_pair_vectorized(hashtbl_values + idx, thrust::make_pair(key_val, elem_val));
+    // Construct the stored value_type explicitly: hashtbl_values is value_type*
+    // (a non-thrust pair, see me_pair), so passing a thrust::pair here would
+    // make template argument deduction for store_pair_vectorized ambiguous.
+    store_pair_vectorized(hashtbl_values + idx,
+                          value_type(thrust::make_pair(key_val, elem_val)));
   }
 }
 

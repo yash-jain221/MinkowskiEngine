@@ -27,6 +27,7 @@
 
 #include <thrust/pair.h>
 #include <thrust/count.h>
+#include <thrust/execution_policy.h>
 
 #include <functional>
 #include <memory>
@@ -35,6 +36,31 @@
 #include <iterator>
 #include <limits>
 #include <type_traits>
+
+// A layout-compatible stand-in for thrust::pair used as the hash map's stored
+// value type. On CUDA 12.x thrust::pair aliases cuda::std::pair, which drags
+// the cuda::std namespace into ADL for the map type. When the map is held in a
+// std::shared_ptr, libstdc++'s unqualified `__to_address(...)` call then finds
+// BOTH std::__to_address and cuda::std::__to_address and fails to compile
+// ("__to_address is ambiguous"). Keeping the stored pair in the global
+// namespace removes cuda::std from the map's associated namespaces while
+// staying trivially packable for the atomicCAS-based inserts. It is implicitly
+// constructible from thrust::pair so thrust::make_pair(...) call sites are
+// unchanged.
+template <typename T1, typename T2>
+struct me_pair {
+  using first_type  = T1;
+  using second_type = T2;
+
+  T1 first;
+  T2 second;
+
+  me_pair() = default;
+  __host__ __device__ me_pair(T1 const &a, T2 const &b) : first(a), second(b) {}
+  template <typename U1, typename U2>
+  __host__ __device__ me_pair(thrust::pair<U1, U2> const &p)
+      : first(p.first), second(p.second) {}
+};
 
 namespace {
 template <std::size_t N>
@@ -98,7 +124,7 @@ union pair_packer<pair_type, std::enable_if_t<is_packable<pair_type>()>> {
 }  // namespace
 
 template <typename Key, typename Element, typename Equality> struct _is_used {
-  using value_type = thrust::pair<Key, Element>;
+  using value_type = me_pair<Key, Element>;
 
   _is_used(Key const &unused, Equality const &equal)
       : m_unused_key(unused), m_equal(equal) {}
@@ -127,7 +153,7 @@ template <typename Key,
           typename Element,
           typename Hasher    = default_hash<Key>,
           typename Equality  = equal_to<Key>,
-          typename Allocator = default_allocator<thrust::pair<Key, Element>>>
+          typename Allocator = default_allocator<me_pair<Key, Element>>>
 class concurrent_unordered_map {
  public:
   using size_type      = size_t;
@@ -136,7 +162,7 @@ class concurrent_unordered_map {
   using allocator_type = Allocator;
   using key_type       = Key;
   using mapped_type    = Element;
-  using value_type     = thrust::pair<Key, Element>;
+  using value_type     = me_pair<Key, Element>;
   using iterator       = cycle_iterator_adapter<value_type*>;
   using const_iterator = const cycle_iterator_adapter<value_type*>;
 
